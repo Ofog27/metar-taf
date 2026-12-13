@@ -76,7 +76,7 @@ footer p,footer li{max-width:90ch}footer a{color:inherit}
  <label>Modelo para el TAF propuesto<select id="c-model"><option value="mix">Promedio GFS y ECMWF</option><option value="gfs">Solo GFS</option><option value="ec">Solo ECMWF</option></select></label>
  <label>Factor de viento SCNT (abrigo orográfico)<input type="text" id="c-fnt" inputmode="decimal"></label>
  <label>Fuente METAR/TAF (API)<input type="text" id="c-awc"></label>
- <label>Proxy CORS (opcional, se antepone a la dirección)<input type="text" id="c-proxy" placeholder="vacío = directo"></label>
+ <label>Proxy (dirección de tu Apps Script, termina en /exec)<input type="text" id="c-proxy" placeholder="https://script.google.com/macros/s/…/exec"></label>
  <label>Modelo GFS en Open-Meteo<input type="text" id="c-gfs"></label>
  <label>Modelo ECMWF en Open-Meteo<input type="text" id="c-ec"></label>
  <div class="row"><button class="btn pri" type="submit">Guardar</button><button class="btn" type="button" id="cfg-reset">Por defecto</button><span id="cfg-ok" class="mut" role="status"></span></div>
@@ -328,16 +328,17 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const p2=n=>String(n).padStart(2,'0');
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const STN={SCCI:{n:'Punta Arenas',lat:-53.0036,lon:-70.8536},SCNT:{n:'Puerto Natales',lat:-51.6716,lon:-72.5257},SCFM:{n:'Porvenir',lat:-53.2536,lon:-70.3191},SCGZ:{n:'Puerto Williams',lat:-54.931,lon:-67.626}};
-const DEF_CFG={model:'mix',awc:'https://aviationweather.gov/api/data',proxy:'',gfs:'gfs_seamless',ec:'ecmwf_ifs025',fSCNT:0.75};
+const PROXY_DEFAULT='';/* dirección /exec de tu Apps Script; ver LEEME.md */
+const DEF_CFG={model:'mix',awc:'https://aviationweather.gov/api/data',proxy:PROXY_DEFAULT,gfs:'gfs_seamless',ec:'ecmwf_ifs025',fSCNT:0.75};
 const S={list:ls.get('mtx-list',['SCCI','SCNT','SCFM','SCGZ']),stn:Object.assign({},STN,ls.get('mtx-stn',{})),cfg:Object.assign({},DEF_CFG,ls.get('mtx-cfg',{})),
  obs:{},model:{},err:{obs:null,mod:null},tObs:null,tMod:null,open:ls.get('mtx-open',{})};
 const VARS=[['T','temperature_2m'],['Td','dew_point_2m'],['ws','wind_speed_10m'],['wd','wind_direction_10m'],['wg','wind_gusts_10m'],['vis','visibility'],['cl','cloud_cover_low'],['cm','cloud_cover_mid'],['pr','precipitation'],['wc','weather_code'],['qnh','pressure_msl']];
 const hhmm=d=>p2(d.getUTCHours())+p2(d.getUTCMinutes())+'Z';
 const ddhhmmZ=d=>p2(d.getUTCDate())+p2(d.getUTCHours())+p2(d.getUTCMinutes())+'Z';
 function ago(min){if(min==null)return'';if(min<60)return'hace '+min+' min';const h=Math.floor(min/60);if(h<48)return'hace '+h+' h '+p2(min%60)+' min';return'hace '+Math.floor(h/24)+' días'}
-function via(u){return S.cfg.proxy?S.cfg.proxy+encodeURIComponent(u):u}
-async function getText(u){const r=await fetch(via(u),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return r.text()}
-async function getJson(u){const r=await fetch(via(u),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
+function via(u){let p=S.cfg.proxy;if(!p)return u;if(/\/exec\/?$/.test(p))p=p.replace(/\/$/,'')+'?u=';return p+encodeURIComponent(u)}
+async function getText(u){const r=S.cfg.proxy?await fetch(via(u)):await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const t=await r.text();if(/^ERROR\b/.test(t))throw new Error(t.slice(0,120));if(/^\s*</.test(t))throw new Error('el proxy no respondió con datos; revisa que el acceso sea Cualquier persona');return t}
+async function getJson(u){const t=await getText(u);return t.trim()?JSON.parse(t):[]}
 /* ---------- METAR y TAF ---------- */
 function splitTafs(txt){const s=txt.replace(/\r/g,'').trim();if(!s)return[];
  return s.split(/\n(?=\s*(?:TAF\b|[A-Z]{4}\s+\d{6}Z))/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean).map(x=>/^TAF\b/.test(x)?x:'TAF '+x)}
@@ -348,7 +349,7 @@ async function loadObs(){const ids=S.list.join(',');if(!ids)return;
    if(!d.icao||!o[d.icao])continue;const cur=o[d.icao].metar;if(!cur||(d.time&&cur.time&&d.time>cur.time))o[d.icao].metar=d}
   for(const raw of splitTafs(tt)){const d=decodeTaf(raw.replace(/=$/,''),now);if(!d.icao||!o[d.icao])continue;const cur=o[d.icao].taf;if(!cur||(d.issued&&cur.issued&&d.issued>cur.issued))o[d.icao].taf=d}
   S.obs=o;S.err.obs=null;S.tObs=new Date()}
- catch(e){S.err.obs='No pude leer METAR y TAF desde '+S.cfg.awc+' ('+e.message+'). Si el navegador lo bloquea (CORS), configura un proxy en Ajustes.'}
+ catch(e){S.err.obs=S.cfg.proxy?'No pude leer METAR y TAF a través del proxy ('+e.message+').':'aviationweather.gov no deja leer METAR y TAF directo desde el navegador. Pega la dirección de tu Apps Script en Ajustes → Proxy (pasos en LEEME.md).'}
  render()}
 /* ---------- Modelos (Open-Meteo) ---------- */
 async function loadModel(){const L=S.list.filter(ic=>S.stn[ic]);if(!L.length)return;

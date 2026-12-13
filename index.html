@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>METAR y TAF · FIR Punta Arenas</title>
+<style>
+:root{color-scheme:light dark;--sea:light-dark(#bfe3ee,#123544);--bg:light-dark(#fbfbf2,#0d1c24);--card:light-dark(#ffffff,#13262f);--ink:light-dark(#13242e,#e6eef0);--mute:light-dark(#4d6470,#9fb4bc);--line:light-dark(#d5dccf,#24404c);--brown:light-dark(#a8551b,#e39a62);--mag:light-dark(#d6127e,#ff5cb0);--bad:light-dark(#c81e1e,#ff7070)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.raw,.mono,.clock,.age,.mt{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+header{background:var(--sea);padding:18px 16px 4px}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,6vw,44px);line-height:1.05;font-weight:800;margin:0}
+.sub{color:var(--mute);margin:6px 0 12px;font-size:15px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-bottom:12px}
+button,input,select{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;font-weight:600;cursor:pointer}
+.btn.pri{background:var(--ink);color:var(--bg)}
+input[type=text],select{min-height:44px;padding:0 12px;border-radius:10px;border:1.5px solid var(--ink);background:var(--bg);font-size:16px}
+#icao{width:12em;text-transform:uppercase}
+:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.clock{margin-left:auto;font-weight:600;font-size:15px}
+#upd{font-size:13px;color:var(--mute)}
+main{padding:16px}
+.note{background:var(--card);border:1.5px solid var(--brown);border-radius:12px;padding:10px 14px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,560px),1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.ch{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ch h2{margin:0;font-size:28px;font-weight:800;line-height:1}
+.nm,.mut{color:var(--mute);font-size:14px}.mut{margin:4px 0 0}
+.age{font-weight:600;font-size:14px;color:var(--mute)}.age.old{color:var(--bad)}
+.x{margin-left:auto;width:44px;height:44px;border:0;background:transparent;font-size:22px;cursor:pointer;color:var(--mute);border-radius:10px}
+.sec h3{margin:0 0 6px;font-size:13px;font-weight:700;color:var(--brown);letter-spacing:.02em}
+.raw{font-size:14.5px;line-height:1.55;background:light-dark(#f2f4ea,#0f2029);border-radius:10px;padding:10px 12px;overflow-x:auto;white-space:pre-wrap;word-break:break-word}
+.raw .g{font-weight:700;border-radius:4px;padding:0 3px}
+.g-BECMG{background:light-dark(#dbe9ff,#1d3357)}.g-TEMPO{background:light-dark(#ffe6c7,#4a3016)}.g-FM{background:light-dark(#d8f3e1,#163a26)}.g-PROB{background:light-dark(#f8dcef,#47163a)}
+.prop{border:2px dashed var(--mag);border-radius:12px;padding:12px}
+.prop h3{color:var(--mag);margin:0}
+.ph{display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.tag{font-size:12px;font-weight:700;color:#fff;background:var(--mag);border-radius:6px;padding:2px 7px}
+.bad{color:var(--bad);font-size:14px;margin:6px 0 0}
+.pb{margin-top:8px}
+details summary{cursor:pointer;font-weight:600;min-height:32px}
+.mtw{overflow-x:auto;margin-top:8px;border:1px solid var(--line);border-radius:10px}
+.mt{border-collapse:collapse;font-size:12.5px;white-space:nowrap}
+.mt th,.mt td{padding:3px 6px;text-align:center;border-right:1px solid var(--line)}
+.mt thead th{position:sticky;top:0;background:var(--card);font-weight:600;line-height:1.15}
+.mt tbody th{position:sticky;left:0;background:var(--card);text-align:left;font-weight:600;color:var(--mute)}
+.mt tr.sep th{background:var(--sea);color:var(--ink);text-align:left}
+.mt td{color:#13242e}
+.ar{display:inline-block;margin-right:2px}
+#set{margin:0 0 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+#cfg{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));margin-top:10px}
+#cfg label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+#cfg input,#cfg select{width:100%;color:var(--ink)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+footer{padding:20px 16px 40px;color:var(--mute);font-size:13.5px;border-top:1px solid var(--line);margin-top:24px}
+footer p,footer li{max-width:90ch}footer a{color:inherit}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>METAR y TAF</h1>
+<p class="sub">METAR y TAF en bruto, en vivo, y un TAF propuesto por reglas con GFS y ECMWF para el siguiente periodo.</p>
+<div class="bar">
+ <form id="add" class="row"><input type="text" id="icao" maxlength="4" placeholder="Otro OACI, ej. SCTE" aria-label="Agregar terminal por código OACI" autocomplete="off"><button class="btn pri" type="submit">Agregar</button></form>
+ <button class="btn" id="ref" type="button">Actualizar</button>
+ <span id="upd"></span>
+ <span class="clock" id="clk" aria-label="Hora UTC"></span>
+</div>
+</div></header>
+<main><div class="wrap">
+<details id="set"><summary>Ajustes</summary>
+<form id="cfg">
+ <label>Modelo para el TAF propuesto<select id="c-model"><option value="mix">Promedio GFS y ECMWF</option><option value="gfs">Solo GFS</option><option value="ec">Solo ECMWF</option></select></label>
+ <label>Factor de viento SCNT (abrigo orográfico)<input type="text" id="c-fnt" inputmode="decimal"></label>
+ <label>Fuente METAR/TAF (API)<input type="text" id="c-awc"></label>
+ <label>Proxy CORS (opcional, se antepone a la dirección)<input type="text" id="c-proxy" placeholder="vacío = directo"></label>
+ <label>Modelo GFS en Open-Meteo<input type="text" id="c-gfs"></label>
+ <label>Modelo ECMWF en Open-Meteo<input type="text" id="c-ec"></label>
+ <div class="row"><button class="btn pri" type="submit">Guardar</button><button class="btn" type="button" id="cfg-reset">Por defecto</button><span id="cfg-ok" class="mut" role="status"></span></div>
+</form>
+</details>
+<div id="msg" aria-live="polite"></div>
+<div class="grid" id="cards"></div>
+</div></main>
+<footer><div class="wrap">
+<p><strong>TAF propuesto:</strong> borrador de estudio, no oficial, armado en tu navegador con reglas fijas, sin inteligencia artificial. Periodo: desde el próximo cambio de ciclo de 6 h; largo igual al TAF vigente, o 24 h en SCCI y 12 h en el resto si no hay TAF.</p>
+<ul>
+ <li>Viento: promedio vectorial de los modelos, corregido con el METAR de las últimas 3 h; la corrección se desvanece en 6 h (12 h en SCNT).</li>
+ <li>Racha solo si es igual o mayor que el medio + 10 kt. En SCCI se usa la racha más baja de los modelos, para no sobrestimarla.</li>
+ <li>SCNT: viento del modelo multiplicado por el factor de Ajustes (0,75 por defecto, valor supuesto que conviene calibrar).</li>
+ <li>BECMG solo cuando el cambio dura 3 h o más, y empieza en la hora en que el modelo lo muestra, sin adelantarlo. Cambios más cortos van como TEMPO.</li>
+ <li>Visibilidad y tiempo presente según la precipitación de los modelos. Base de nubes estimada por la diferencia temperatura menos punto de rocío; capa media fija en 8.000 ft o más. Son aproximaciones.</li>
+ <li>TN y TX de la temperatura de los modelos, corregida con el METAR.</li>
+</ul>
+<p>METAR y TAF: aviationweather.gov (NOAA). Datos de modelo: <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0), GFS (NOAA) y ECMWF IFS. No apto para planificación de vuelo.</p>
+</div></footer>
+<script>
+// ===== Decodificador METAR/TAF =====
+const WX={MI:'baja',BC:'bancos de',PR:'parcial',DR:'ventisca baja de',BL:'ventisca alta de',SH:'chubascos de',TS:'tormenta',FZ:'engelante',DZ:'llovizna',RA:'lluvia',SN:'nieve',SG:'cinarra',IC:'cristales de hielo',PL:'hielo granulado',GR:'granizo',GS:'granizo pequeño',UP:'precipitación desconocida',BR:'neblina',FG:'niebla',FU:'humo',VA:'ceniza volcánica',DU:'polvo',SA:'arena',HZ:'calima',PY:'rocío',PO:'remolinos de polvo',SQ:'turbonada',FC:'nube embudo',SS:'tempestad de arena',DS:'tempestad de polvo'};
+const COV={FEW:'escasas',SCT:'dispersas',BKN:'fragmentadas',OVC:'cubierto',VV:'visibilidad vertical'};
+const RANK={VFR:0,MVFR:1,IFR:2,LIFR:3};
+function wxText(t){let m=t.match(/^(\+|-|VC)?(RE)?((?:MI|BC|PR|DR|BL|SH|TS|FZ)?)((?:DZ|RA|SN|SG|IC|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS)*)$/);
+ if(!m||(!m[3]&&!m[4]))return null;let p=[];
+ if(m[3])p.push(WX[m[3]]);
+ let ph=(m[4].match(/../g)||[]).map(x=>WX[x]);if(ph.length)p.push(ph.join(' y '));
+ let s=p.join(' ');if(m[3]==='TS'&&ph.length)s='tormenta con '+ph.join(' y ');
+ if(m[1]==='+')s+=' fuerte';if(m[1]==='-')s+=' débil';if(m[1]==='VC')s+=' en las cercanías';if(m[2])s+=' (recién)';
+ return s;}
+function isWx(t){return t!=='NSW'&&wxText(t)!==null}
+// Parse weather elements from a token list. Returns {wind,vis,cavok,wx:[],clouds:[],nsw,nsc}
+function parseEls(toks){const e={wx:[],clouds:[]};let used=[];
+ for(const t of toks){let m;
+  if((m=t.match(/^(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?(KT|MPS)$/))){e.wind={dir:m[1],spd:+m[2],gust:m[3]?+m[3]:null,unit:m[4]};}
+  else if((m=t.match(/^(\d{3})V(\d{3})$/))){e.varw=[m[1],m[2]];}
+  else if(t==='CAVOK'){e.cavok=true;e.vis=10000;}
+  else if((m=t.match(/^(\d{4})(NDV)?$/))&&!e.vis){e.vis=+m[1];}
+  else if((m=t.match(/^(\d{4})(N|NE|E|SE|S|SW|W|NW)$/))){e.minvis=[+m[1],m[2]];}
+  else if((m=t.match(/^(?:(\d+)\s?)?(\d)\/(\d)SM$/))||(m=t.match(/^(P)?(\d+)SM$/))){if(t.endsWith('SM')){let v;if(m[3]!==undefined&&t.includes('/'))v=(+(m[1]||0))+(+m[2])/(+m[3]);else v=+m[2];e.vis=Math.round(v*1609);e.sm=t;}}
+  else if((m=t.match(/^R(\d{2}[LCR]?)\/([PM]?\d{4})(?:V([PM]?\d{4}))?([UDN])?$/))){(e.rvr=e.rvr||[]).push(t);}
+  else if((m=t.match(/^(FEW|SCT|BKN|OVC)(\d{3}|\/\/\/)(CB|TCU|\/\/\/)?$/))){e.clouds.push({cov:m[1],h:m[2]==='///'?null:(+m[2])*100,type:m[3]&&m[3]!=='///'?m[3]:''});}
+  else if((m=t.match(/^VV(\d{3}|\/\/\/)$/))){e.clouds.push({cov:'VV',h:m[1]==='///'?0:(+m[1])*100,type:''});}
+  else if(['NSC','NCD','SKC','CLR'].includes(t)){e.nsc=true;}
+  else if(t==='NSW'){e.nsw=true;}
+  else if(isWx(t)){e.wx.push(t);}
+  else continue; used.push(t);}
+ return e;}
+function ceiling(e){let c=e.clouds.filter(c=>['BKN','OVC','VV'].includes(c.cov)&&c.h!=null).map(c=>c.h);return c.length?Math.min(...c):null}
+function category(e){if(!e||(e.vis==null&&!e.clouds.length&&!e.cavok&&!e.nsc))return null;
+ const sm=e.vis!=null?e.vis/1609.34:99, c=e.cavok?null:ceiling(e), ch=c==null?99999:c;
+ if(sm<1||ch<500)return'LIFR';if(sm<3||ch<1000)return'IFR';if(sm<=5||ch<=3000)return'MVFR';return'VFR';}
+function fmtWind(w,varw){if(!w)return null;let s=w.dir==='VRB'?'variable':(w.dir+'°');
+ if(w.spd===0&&w.dir==='000')s='calma';else s+=' '+w.spd+(w.unit==='MPS'?' m/s':' kt');
+ if(w.gust)s+=', ráfagas '+w.gust+(w.unit==='MPS'?' m/s':' kt');if(varw)s+=' (variando '+varw[0]+'°–'+varw[1]+'°)';return s;}
+function fmtVis(e){if(e.cavok)return'CAVOK (10 km o más, sin nubes bajo 5.000 ft ni fenómenos)';if(e.vis==null)return null;
+ let s=e.vis>=9999?'10 km o más':e.vis>=5000?(e.vis/1000).toLocaleString('es-CL')+' km':e.vis.toLocaleString('es-CL')+' m';
+ if(e.minvis)s+='; mínima '+e.minvis[0].toLocaleString('es-CL')+' m al '+e.minvis[1];return s;}
+function fmtClouds(e){if(e.cavok)return null;if(e.nsc&&!e.clouds.length)return'Sin nubes significativas';if(!e.clouds.length)return null;
+ return e.clouds.map(c=>c.cov==='VV'?'Vis. vertical '+(c.h||0).toLocaleString('es-CL')+' ft':(COV[c.cov]+' '+(c.h==null?'?':c.h.toLocaleString('es-CL'))+' ft'+(c.type?' '+c.type:''))).join(' · ');}
+function fmtWx(e){if(e.nsw)return'Sin tiempo significativo';if(!e.wx.length)return null;return e.wx.map(w=>wxText(w)).join(', ');}
+// ---- fechas ----
+function ddhhmm(d,h,m,ref){ref=ref||new Date();let y=ref.getUTCFullYear(),mo=ref.getUTCMonth();
+ let dt=new Date(Date.UTC(y,mo,d,h,m));const diff=(dt-ref)/864e5;
+ if(diff>15)dt=new Date(Date.UTC(y,mo-1,d,h,m));else if(diff<-15)dt=new Date(Date.UTC(y,mo+1,d,h,m));return dt;}
+function parseValid(t,ref){const m=t.match(/^(\d{2})(\d{2})\/(\d{2})(\d{2})$/);if(!m)return null;
+ const a=ddhhmm(+m[1],+m[2],0,ref);let b=ddhhmm(+m[3],+m[4],0,ref);if(b<a)b=new Date(b.getTime()+0);return[a,b];}
+function tokens(raw){return raw.replace(/=/g,' ').trim().split(/\s+/).filter(Boolean)}
+// ---- METAR ----
+function decodeMetar(raw,now){now=now||new Date();const tk=tokens(raw);const r={raw:raw.trim(),kind:'METAR'};let i=0;
+ if(['METAR','SPECI'].includes(tk[i])){r.kind=tk[i];i++;}
+ if(['COR','AMD'].includes(tk[i])){r.mod=tk[i];i++;}
+ if(/^[A-Z]{4}$/.test(tk[i])){r.icao=tk[i];i++;}
+ let m;if(tk[i]&&(m=tk[i].match(/^(\d{2})(\d{2})(\d{2})Z$/))){r.time=ddhhmm(+m[1],+m[2],+m[3],now);i++;}
+ while(['AUTO','COR','NIL'].includes(tk[i])){if(tk[i]==='NIL')r.nil=true;if(tk[i]==='AUTO')r.auto=true;i++;}
+ let body=[],trend=[],rmk=[],mode='b';
+ for(;i<tk.length;i++){const t=tk[i];if(t==='RMK'){mode='r';continue}if(mode!=='r'&&['NOSIG','BECMG','TEMPO'].includes(t))mode='t';
+  (mode==='b'?body:mode==='t'?trend:rmk).push(t);}
+ const e=parseEls(body);r.el=e;
+ for(const t of body){if((m=t.match(/^(M?\d{2})\/(M?\d{2})?$/)))r.temp=[m[1],m[2]].map(x=>x==null?null:(x[0]==='M'?-(+x.slice(1)):+x));
+  else if((m=t.match(/^Q(\d{4})$/)))r.qnh=+m[1]+' hPa';else if((m=t.match(/^A(\d{4})$/)))r.qnh=(+m[1]/100).toFixed(2)+' inHg';
+  else if(/^RE/.test(t))(r.recent=r.recent||[]).push(t);else if(/^WS/.test(t))r.ws=true;}
+ r.trend=trend.join(' ');r.rmk=rmk.join(' ');r.cat=category(e);
+ if(r.time)r.ageMin=Math.round((now-r.time)/6e4);return r;}
+// ---- TAF ----
+function decodeTaf(raw,now){now=now||new Date();const tk=tokens(raw);const r={raw:raw.trim(),groups:[]};let i=0,m;
+ if(tk[i]==='TAF')i++;while(['AMD','COR','RTD'].includes(tk[i])){r.mod=tk[i];i++;}
+ if(/^[A-Z]{4}$/.test(tk[i])){r.icao=tk[i];i++;}
+ if(tk[i]&&(m=tk[i].match(/^(\d{2})(\d{2})(\d{2})Z$/))){r.issued=ddhhmm(+m[1],+m[2],+m[3],now);i++;}
+ const ref=r.issued||now;
+ if(tk[i]&&parseValid(tk[i],ref)){r.valid=parseValid(tk[i],ref);i++;}
+ if(tk[i]==='NIL'){r.nil=true;return r}if(tk[i]==='CNL'){r.cnl=true;return r}
+ // split into groups
+ let cur={kind:'BASE',from:r.valid&&r.valid[0],to:r.valid&&r.valid[1],toks:[],label:''};const gs=[cur];
+ for(;i<tk.length;i++){const t=tk[i];
+  if((m=t.match(/^FM(\d{2})(\d{2})(\d{2})$/))){cur={kind:'FM',from:ddhhmm(+m[1],+m[2],+m[3],ref),toks:[],label:t};gs.push(cur);continue}
+  if(t==='BECMG'||t==='TEMPO'||/^PROB\d{2}$/.test(t)){
+   let kind=t,label=t;if(/^PROB/.test(t)&&tk[i+1]==='TEMPO'){kind=t+' TEMPO';label=kind;i++;}
+   let v=parseValid(tk[i+1]||'',ref);if(v)i++;cur={kind,from:v&&v[0],to:v&&v[1],toks:[],label:label+(v?' '+tk[i]:'')};gs.push(cur);continue}
+  if((m=t.match(/^T([XN])(M?\d{2})\/(\d{2})(\d{2})Z$/))){(r.temps=r.temps||[]).push({k:m[1],v:m[2][0]==='M'?-(+m[2].slice(1)):+m[2],at:ddhhmm(+m[3],+m[4],0,ref)});continue}
+  cur.toks.push(t);}
+ // set ends for FM
+ for(let k=0;k<gs.length;k++)if(gs[k].kind==='FM'){let nx=gs.slice(k+1).find(g=>g.kind==='FM');gs[k].to=nx?nx.from:(r.valid&&r.valid[1]);}
+ // base ends at first FM
+ const f1=gs.find(g=>g.kind==='FM');if(f1&&gs[0].from)gs[0].to=f1.from;
+ for(const g of gs){g.el=parseEls(g.toks);g.text=g.toks.join(' ');}
+ // prevailing timeline + merged conditions
+ const merge=(a,b)=>{const o={wx:[],clouds:[]};Object.assign(o,a);o.wx=a.wx||[];o.clouds=a.clouds||[];
+  if(b.wind)o.wind=b.wind,o.varw=b.varw;if(b.cavok){o.cavok=true;o.vis=10000;o.clouds=[];o.wx=[];o.nsc=false;}
+  else{if(b.vis!=null){o.vis=b.vis;o.cavok=false}if(b.clouds.length){o.clouds=b.clouds;o.cavok=false;o.nsc=false}if(b.nsc){o.clouds=[];o.nsc=true;o.cavok=false}
+   if(b.wx.length){o.wx=b.wx}if(b.nsw)o.wx=[];}return o;};
+ let prev=[];let state=null;
+ for(const g of gs){
+  if(g.kind==='BASE'||g.kind==='FM'){state=merge({wx:[],clouds:[]},g.el);g.full=state;g.cat=category(state);if(g.from&&g.to)prev.push({from:g.from,to:g.to,el:state,cat:g.cat,src:g});}
+  else if(g.kind==='BECMG'){const ns=merge(state||{wx:[],clouds:[]},g.el);g.full=ns;g.cat=category(ns);
+   // cut prevailing at g.from; transition g.from..g.to; new from g.to
+   if(g.from&&g.to){const end=prev.length?prev[prev.length-1]:null;let stop=end?end.to:(r.valid&&r.valid[1]);
+    if(end&&end.to>g.from){end.to=g.from;}
+    prev.push({from:g.from,to:g.to,el:ns,cat:g.cat,src:g,trans:true});prev.push({from:g.to,to:stop,el:ns,cat:g.cat,src:g});}
+   state=ns;}
+  else{const ns=merge(state||{wx:[],clouds:[]},g.el);g.full=ns;g.cat=category(ns);}}
+ // fix: FM after BECMG chain — FM segments already appended; sort & clip overlaps
+ prev.sort((a,b)=>a.from-b.from);for(let k=0;k<prev.length-1;k++)if(prev[k].to>prev[k+1].from)prev[k].to=prev[k+1].from;
+ r.prev=prev.filter(p=>p.to>p.from);r.groups=gs;
+ r.tempos=gs.filter(g=>g.kind!=='BASE'&&g.kind!=='FM'&&g.kind!=='BECMG'&&g.from&&g.to);
+ return r;}
+function tafNow(t,now){if(!t||!t.prev)return null;const p=t.prev.find(p=>p.from<=now&&now<p.to);
+ const tp=t.tempos.filter(g=>g.from<=now&&now<g.to);return{prev:p||null,tempos:tp};}
+function splitReports(text){const s=text.replace(/\r/g,'').replace(/\n\s+/g,' ');let parts=[];
+ for(const line of s.split(/=|\n/)){const l=line.trim();if(!l)continue;
+  const sub=l.split(/(?=\b(?:METAR|SPECI|TAF)\b)/).map(x=>x.trim()).filter(Boolean);
+  for(const x of sub){if(/^(METAR|SPECI)\b/.test(x))parts.push({type:'METAR',raw:x});else if(/^TAF\b/.test(x))parts.push({type:'TAF',raw:x});
+   else if(/\b\d{6}Z\s+\d{4}\/\d{4}\b/.test(x))parts.push({type:'TAF',raw:x});else if(/^[A-Z]{4}\s+\d{6}Z/.test(x))parts.push({type:'METAR',raw:x});
+   else if(parts.length&&!/^[A-Z]{4}\s/.test(x))parts[parts.length-1].raw+=' '+x;}}
+ return parts;}
+/* Generador de TAF propuesto por reglas, a partir de GFS/ECMWF (Open-Meteo) y METAR. */
+const P2=n=>String(n).padStart(2,'0');
+const VIS_TH=[150,350,600,800,1500,3000,5000];
+const CEIL_TH=[100,200,500,1000,1500];
+function visCat(v){let c=0;for(const t of VIS_TH)if(v>=t)c++;return c}
+function ceilOf(cl){const c=cl.filter(x=>x.cov==='BKN'||x.cov==='OVC').map(x=>x.h);return c.length?Math.min(...c):null}
+function ceilCat(cl){const h=ceilOf(cl);if(h==null||h>=1500)return 9;let c=0;for(const t of CEIL_TH)if(h>=t)c++;return c}
+function angDiff(a,b){let d=((b-a)%360+540)%360-180;return d}
+function vecMean(list){let u=0,v=0,n=0;for(const[d,s]of list){if(d==null||s==null)continue;const r=d*Math.PI/180;u+=s*Math.sin(r);v+=s*Math.cos(r);n++}
+ if(!n)return null;u/=n;v/=n;const spd=list.reduce((a,x)=>a+(x[1]==null?0:x[1]),0)/n;let dir=Math.atan2(u,v)*180/Math.PI;if(dir<0)dir+=360;return{dir,spd}}
+const mean=a=>{a=a.filter(x=>x!=null&&!isNaN(x));return a.length?a.reduce((s,x)=>s+x,0)/a.length:null};
+/* Valor de una variable de un modelo en el instante t (segundos), con interpolación lineal. */
+function valAt(M,key,mod,t){const T=M.t;if(!T||!T.length)return null;let i=T.findIndex(x=>x>=t);if(i<0)return null;
+ const arr=M.m[mod]&&M.m[mod][key];if(!arr)return null;if(T[i]===t||i===0)return arr[i]==null?null:arr[i];
+ const a=arr[i-1],b=arr[i];if(a==null||b==null)return a==null?b:a;const f=(t-T[i-1])/(T[i]-T[i-1]);return a+(b-a)*f}
+function windAt(M,mods,t,icao){const L=mods.map(m=>[valAt(M,'wd',m,t),valAt(M,'ws',m,t)]);const w=vecMean(L);if(!w)return null;
+ const gs=mods.map(m=>valAt(M,'wg',m,t)).filter(x=>x!=null);
+ /* SCCI: no sobrestimar rachas -> se usa la menor de los modelos. Resto: promedio. */
+ w.gst=gs.length?(icao==='SCCI'?Math.min(...gs):mean(gs)):null;return w}
+function wxFrom(pr,T,codes,visM,rh,spd){
+ if(pr!=null&&pr>=0.1){const sh=codes.some(c=>c>=80&&c<=86),ts=codes.some(c=>c>=95);
+  const sn=T!=null&&T<1.5;const intn=pr<1?'-':pr<4?'':'+';
+  const ty=ts?'TS'+(sn?'SN':'RA'):(sh?'SH':'')+(sn?'SN':'RA');
+  let vis=sn?(intn==='-'?3000:intn===''?1500:800):(intn==='-'?8000:intn===''?5000:3000);
+  if(ts)vis=Math.min(vis,5000);return{wx:intn+ty,vis}}
+ if(visM!=null&&visM<5000&&rh!=null&&rh>=95){if(visM<1000)return{wx:'FG',vis:Math.max(100,Math.round(visM/100)*100)};return{wx:'BR',vis:Math.max(1000,Math.round(visM/100)*100)}}
+ return{wx:'',vis:9999}}
+function amt(pct){if(pct==null||pct<12)return null;if(pct<31)return'FEW';if(pct<56)return'SCT';if(pct<94)return'BKN';return'OVC'}
+function cloudsFrom(cl,cm,T,Td,wx){const out=[];let base=(T!=null&&Td!=null)?Math.max(300,Math.min(5000,(T-Td)*400)):2500;
+ if(/RA|SN|DZ/.test(wx))base=Math.min(base,2500);base=Math.round(base/100)*100;
+ const a=amt(cl);if(a)out.push({cov:a,h:base});
+ const b=amt(cm);if(b){const hb=Math.max(base+2000,8000);out.push({cov:b,h:Math.round(hb/1000)*1000})}
+ return out}
+/* Estado horario mezclado y corregido con METAR. */
+function hourlyStates(M,mods,from,to,icao,metar,cfg){const S=[];const t0=Math.floor(from.getTime()/1000),t1=Math.floor(to.getTime()/1000);
+ const fac=(cfg.windFactor&&cfg.windFactor[icao])||1;let bias=null;
+ if(metar&&metar.time&&metar.el&&metar.el.wind&&metar.ageMin!=null&&metar.ageMin<=180){const tm=Math.floor(metar.time.getTime()/1000);const w=windAt(M,mods,tm,icao);
+  if(w){const ow=metar.el.wind;const od=ow.dir==='VRB'?null:+ow.dir;const ws=w.spd*fac;
+   bias={tm,ds:ow.spd-ws,dd:od==null||ow.spd<4?0:angDiff(w.dir,od),dt:null};
+   const Tm=mean(mods.map(m=>valAt(M,'T',m,tm)));if(metar.temp&&metar.temp[0]!=null&&Tm!=null)bias.dt=metar.temp[0]-Tm;}}
+ const decay=icao==='SCNT'?12:6;
+ for(let t=t0;t<t1;t+=3600){const w=windAt(M,mods,t,icao);if(!w){S.push(null);continue}
+  let spd=w.spd*fac,gst=w.gst!=null?w.gst*fac:null,dir=w.dir;let T=mean(mods.map(m=>valAt(M,'T',m,t))),Td=mean(mods.map(m=>valAt(M,'Td',m,t)));
+  if(bias){const k=(t-bias.tm)/3600;const wf=Math.max(0,1-k/decay);spd=Math.max(0,spd+wf*bias.ds);if(gst!=null)gst=Math.max(0,gst+wf*bias.ds);dir=(dir+wf*bias.dd+360)%360;
+   if(bias.dt!=null){const tf=Math.max(0,1-k/12);T=T+tf*bias.dt;Td=Td!=null?Td+tf*bias.dt:Td}}
+  const pr=mean(mods.map(m=>valAt(M,'pr',m,t))),codes=mods.map(m=>valAt(M,'wc',m,t)).filter(x=>x!=null).map(Math.round);
+  const visM=mods.map(m=>valAt(M,'vis',m,t)).filter(x=>x!=null);const rh=(T!=null&&Td!=null)?100*Math.exp(17.625*Td/(243.04+Td))/Math.exp(17.625*T/(243.04+T)):null;
+  const wv=wxFrom(pr,T,codes,visM.length?Math.min(...visM):null,rh,spd);
+  const cl=mean(mods.map(m=>valAt(M,'cl',m,t))),cm=mean(mods.map(m=>valAt(M,'cm',m,t)));
+  const st={t,dir,spd:Math.round(spd),gst:null,vis:wv.vis,wx:wv.wx,clouds:cloudsFrom(cl,cm,T,Td,wv.wx),T};
+  /* Racha significativa solo si racha >= medio + 10 kt. */
+  if(gst!=null&&Math.round(gst)>=st.spd+10)st.gst=Math.round(gst);
+  S.push(st)}
+ return S}
+function fmtWindG(dir,spd,gst){if(spd<1)return'00000KT';const d=spd<=3?'VRB':P2(Math.round(dir/10)*10||360).padStart(3,'0');
+ return d+P2(spd)+(gst?'G'+P2(gst):'')+'KT'}
+function fmtVisG(v){return v>=9999?'9999':String(Math.max(0,Math.min(9999,v))).padStart(4,'0')}
+function fmtCl(cl){if(!cl.length)return'NSC';return cl.slice(0,3).map(c=>c.cov+P2(Math.round(c.h/100)).padStart(3,'0')).join(' ')}
+function ddhh(d,end){let h=d.getUTCHours(),dd=d.getUTCDate();if(end&&h===0){const p=new Date(d.getTime()-864e5);dd=p.getUTCDate();h=24}return P2(dd)+P2(h)}
+function windDiff(a,b){return Math.abs(a.spd-b.spd)>=10||(Math.max(a.spd,b.spd)>=10&&Math.abs(angDiff(a.dir,b.dir))>=60)}
+function diffs(s,p){return{wind:windDiff(s,p),gust:!!s.gst!==!!p.gst,vis:visCat(s.vis)!==visCat(p.vis),wx:s.wx!==p.wx&&!!(s.wx||p.wx),cl:ceilCat(s.clouds)!==ceilCat(p.clouds)}}
+function worse(a,b){/* devuelve el estado más adverso para TEMPO */
+ return{dir:(b.gst||0)>(a.gst||0)?b.dir:a.dir,spd:Math.max(a.spd,b.spd),gst:Math.max(a.gst||0,b.gst||0)||null,vis:Math.min(a.vis,b.vis),wx:b.wx&&(!a.wx||b.vis<a.vis)?b.wx:a.wx,
+  clouds:(ceilOf(b.clouds)??99999)<(ceilOf(a.clouds)??99999)?b.clouds:a.clouds}}
+function buildTaf(icao,issue,from,to,S,opt){opt=opt||{};
+ const ok=S.filter(Boolean);if(ok.length<Math.max(3,S.length*0.6))return{err:'Sin datos de modelo suficientes para el periodo.'};
+ for(let i=0;i<S.length;i++)if(!S[i])S[i]=S[i-1]||S.find(Boolean);
+ const N=S.length;const base=Object.assign({},S[0]);
+ /* racha inicial solo si persiste en 2 de las 3 primeras horas */
+ const g3=S.slice(0,3).filter(s=>s.gst);base.gst=g3.length>=2?Math.max(...g3.map(s=>s.gst)):null;
+ const P=Object.assign({},base);const groups=[];
+ let i=1;const usedT=new Array(N).fill(false);
+ while(i<N){const s=S[i];const d=diffs(s,P);
+  /* viento sostenido -> BECMG si dura >=3 h */
+  if(d.wind){let L=0;while(i+L<N&&windDiff(S[i+L],P))L++;
+   if(L>=3||i+L>=N){const tgt=S[Math.min(i+2,N-1)];groups.push({k:'BECMG',a:i,b:Math.min(i+2,N),el:{wind:[tgt.dir,tgt.spd,tgt.gst]}});P.dir=tgt.dir;P.spd=tgt.spd;P.gst=tgt.gst;i++;continue}}
+  if(d.vis||d.wx||d.cl||d.gust){let L=0;while(i+L<N){const dd=diffs(S[i+L],P);if(!(dd.vis||dd.wx||dd.cl||dd.gust))break;L++}
+   if(L>=5&&i+L<N||(i+L>=N&&L>=3)){const tgt=S[Math.min(i+2,N-1)];const el={};
+    if(d.vis||d.wx){el.vis=tgt.vis;el.wx=tgt.wx||(P.wx?'NSW':'')}if(d.cl)el.cl=tgt.clouds;if(d.gust)el.wind=[tgt.dir,tgt.spd,tgt.gst];
+    groups.push({k:'BECMG',a:i,b:Math.min(i+2,N),el});P.vis=tgt.vis;P.wx=tgt.wx;P.clouds=tgt.clouds;P.gst=tgt.gst;if(el.wind){P.dir=tgt.dir;P.spd=tgt.spd}i+=1;continue}
+   let w=S[i];for(let k=1;k<L;k++)w=worse(w,S[i+k]);const el={};
+   if(w.gst&&!P.gst)el.wind=[w.dir,w.spd,w.gst];if(visCat(w.vis)<visCat(P.vis)||(w.wx&&w.wx!==P.wx)){el.vis=w.vis;if(w.wx)el.wx=w.wx}
+   if(ceilCat(w.clouds)<ceilCat(P.clouds))el.cl=w.clouds;
+   else if(el.wx&&ceilOf(w.clouds)!=null&&(ceilOf(P.clouds)==null||ceilOf(w.clouds)<ceilOf(P.clouds)))el.cl=w.clouds.filter(c=>c.h<=ceilOf(w.clouds));
+   if(Object.keys(el).length){const a=i,b=Math.min(N,i+Math.max(2,L));groups.push({k:'TEMPO',a,b,el,sev:(el.wx?2:0)+(el.cl?1:0)+(el.wind?1:0)})}
+   i+=Math.max(1,L);continue}
+  i++}
+ /* unir TEMPO que se tocan */
+ const out=[];for(const g of groups){const p=out[out.length-1];
+  if(p&&p.k==='TEMPO'&&g.k==='TEMPO'&&g.a<=p.b+1){p.b=Math.max(p.b,g.b);const e=p.el,f=g.el;
+   if(f.wind&&(!e.wind||f.wind[2]>e.wind[2]))e.wind=f.wind;if(f.vis!=null&&(e.vis==null||f.vis<e.vis)){e.vis=f.vis;e.wx=f.wx}if(f.cl&&(!e.cl||ceilCat(f.cl)<ceilCat(e.cl)))e.cl=f.cl;p.sev=Math.max(p.sev,g.sev);continue}
+  if(p&&p.k==='BECMG'&&g.k==='BECMG'&&g.a===p.a){Object.assign(p.el,g.el);continue}
+  out.push(g)}
+ let gs=out;if(gs.length>6){const keepT=gs.filter(g=>g.k==='TEMPO').sort((x,y)=>y.sev-x.sev).slice(0,6-gs.filter(g=>g.k==='BECMG').length);gs=gs.filter(g=>g.k==='BECMG'||keepT.includes(g)).slice(0,6)}
+ const hr=k=>new Date(from.getTime()+k*36e5);
+ let txt='TAF '+icao+' '+P2(issue.getUTCDate())+P2(issue.getUTCHours())+P2(issue.getUTCMinutes())+'Z '+ddhh(from)+'/'+ddhh(to,true)+' ';
+ txt+=fmtWindG(base.dir,base.spd,base.gst)+' '+fmtVisG(base.vis)+(base.wx?' '+base.wx:'')+' '+fmtCl(base.clouds);
+ /* TN y TX, en ese orden como en tus TAF */
+ const Ts=S.map((s,k)=>[s.T,k]).filter(x=>x[0]!=null);if(Ts.length){let mn=Ts[0],mx=Ts[0];for(const x of Ts){if(x[0]<mn[0])mn=x;if(x[0]>mx[0])mx=x}
+  const ft=v=>{v=Math.round(v);return(v<0?'M':'')+P2(Math.abs(v))};txt+=' TN'+ft(mn[0])+'/'+ddhh(hr(mn[1]),true)+'Z TX'+ft(mx[0])+'/'+ddhh(hr(mx[1]),true)+'Z'}
+ for(const g of gs){let s=' '+g.k+' '+ddhh(hr(g.a))+'/'+ddhh(hr(g.b),true);const e=g.el;
+  if(e.wind)s+=' '+fmtWindG(e.wind[0],e.wind[1],e.wind[2]);if(e.vis!=null)s+=' '+fmtVisG(e.vis);if(e.wx)s+=' '+e.wx;if(e.cl)s+=' '+fmtCl(e.cl);
+  if(s.split(' ').length>3)txt+=s}
+ return{taf:txt+'='}}
+function nextPeriod(icao,now,curTaf){let s=new Date(now.getTime());s.setUTCMinutes(0,0,0);s=new Date(s.getTime()+36e5);while(s.getUTCHours()%6)s=new Date(s.getTime()+36e5);
+ let hours=icao==='SCCI'?24:12;if(curTaf&&curTaf.valid){const h=Math.round((curTaf.valid[1]-curTaf.valid[0])/36e5);if(h>=6&&h<=30)hours=h}
+ return{from:s,to:new Date(s.getTime()+hours*36e5)}}
+function proposeTaf(icao,now,M,metar,curTaf,cfg){const mods=cfg.model==='gfs'?['gfs']:cfg.model==='ec'?['ec']:['gfs','ec'];
+ const per=nextPeriod(icao,now,curTaf);const S=hourlyStates(M,mods,per.from,per.to,icao,metar,cfg);const r=buildTaf(icao,now,per.from,per.to,S);r.per=per;return r}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2=n=>String(n).padStart(2,'0');
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const STN={SCCI:{n:'Punta Arenas',lat:-53.0036,lon:-70.8536},SCNT:{n:'Puerto Natales',lat:-51.6716,lon:-72.5257},SCFM:{n:'Porvenir',lat:-53.2536,lon:-70.3191},SCGZ:{n:'Puerto Williams',lat:-54.931,lon:-67.626}};
+const DEF_CFG={model:'mix',awc:'https://aviationweather.gov/api/data',proxy:'',gfs:'gfs_seamless',ec:'ecmwf_ifs025',fSCNT:0.75};
+const S={list:ls.get('mtx-list',['SCCI','SCNT','SCFM','SCGZ']),stn:Object.assign({},STN,ls.get('mtx-stn',{})),cfg:Object.assign({},DEF_CFG,ls.get('mtx-cfg',{})),
+ obs:{},model:{},err:{obs:null,mod:null},tObs:null,tMod:null,open:ls.get('mtx-open',{})};
+const VARS=[['T','temperature_2m'],['Td','dew_point_2m'],['ws','wind_speed_10m'],['wd','wind_direction_10m'],['wg','wind_gusts_10m'],['vis','visibility'],['cl','cloud_cover_low'],['cm','cloud_cover_mid'],['pr','precipitation'],['wc','weather_code'],['qnh','pressure_msl']];
+const hhmm=d=>p2(d.getUTCHours())+p2(d.getUTCMinutes())+'Z';
+const ddhhmmZ=d=>p2(d.getUTCDate())+p2(d.getUTCHours())+p2(d.getUTCMinutes())+'Z';
+function ago(min){if(min==null)return'';if(min<60)return'hace '+min+' min';const h=Math.floor(min/60);if(h<48)return'hace '+h+' h '+p2(min%60)+' min';return'hace '+Math.floor(h/24)+' días'}
+function via(u){return S.cfg.proxy?S.cfg.proxy+encodeURIComponent(u):u}
+async function getText(u){const r=await fetch(via(u),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return r.text()}
+async function getJson(u){const r=await fetch(via(u),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
+/* ---------- METAR y TAF ---------- */
+function splitTafs(txt){const s=txt.replace(/\r/g,'').trim();if(!s)return[];
+ return s.split(/\n(?=\s*(?:TAF\b|[A-Z]{4}\s+\d{6}Z))/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean).map(x=>/^TAF\b/.test(x)?x:'TAF '+x)}
+async function loadObs(){const ids=S.list.join(',');if(!ids)return;
+ try{const [mt,tt]=await Promise.all([getText(S.cfg.awc+'/metar?ids='+ids+'&format=raw&hours=72'),getText(S.cfg.awc+'/taf?ids='+ids+'&format=raw')]);
+  const now=new Date();const o={};S.list.forEach(ic=>o[ic]={metar:null,taf:null});
+  for(let line of mt.split(/\n/)){line=line.trim();if(!line)continue;const raw=/^(METAR|SPECI)\b/.test(line)?line:'METAR '+line;const d=decodeMetar(raw,now);
+   if(!d.icao||!o[d.icao])continue;const cur=o[d.icao].metar;if(!cur||(d.time&&cur.time&&d.time>cur.time))o[d.icao].metar=d}
+  for(const raw of splitTafs(tt)){const d=decodeTaf(raw.replace(/=$/,''),now);if(!d.icao||!o[d.icao])continue;const cur=o[d.icao].taf;if(!cur||(d.issued&&cur.issued&&d.issued>cur.issued))o[d.icao].taf=d}
+  S.obs=o;S.err.obs=null;S.tObs=new Date()}
+ catch(e){S.err.obs='No pude leer METAR y TAF desde '+S.cfg.awc+' ('+e.message+'). Si el navegador lo bloquea (CORS), configura un proxy en Ajustes.'}
+ render()}
+/* ---------- Modelos (Open-Meteo) ---------- */
+async function loadModel(){const L=S.list.filter(ic=>S.stn[ic]);if(!L.length)return;
+ const mods=[S.cfg.gfs,S.cfg.ec];
+ const u='https://api.open-meteo.com/v1/forecast?latitude='+L.map(ic=>S.stn[ic].lat).join(',')+'&longitude='+L.map(ic=>S.stn[ic].lon).join(',')+
+  '&hourly='+VARS.map(v=>v[1]).join(',')+'&models='+mods.join(',')+'&wind_speed_unit=kn&timeformat=unixtime&timezone=GMT&past_hours=6&forecast_hours=48';
+ try{let j=await fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)return r.json().then(x=>{throw new Error(x&&x.reason||('HTTP '+r.status))},()=>{throw new Error('HTTP '+r.status)});return r.json()});
+  if(!Array.isArray(j))j=[j];
+  L.forEach((ic,k)=>{const h=j[k]&&j[k].hourly;if(!h)return;const M={t:h.time,m:{gfs:{},ec:{}}};
+   for(const[key,name]of VARS){M.m.gfs[key]=h[name+'_'+mods[0]]||null;M.m.ec[key]=h[name+'_'+mods[1]]||null}
+   S.model[ic]=M});S.err.mod=null;S.tMod=new Date()}
+ catch(e){S.err.mod='No pude leer los modelos de Open-Meteo ('+e.message+').'}
+ render()}
+/* ---------- Formato ---------- */
+function rawTaf(raw){const tk=raw.replace(/=/g,'').trim().split(/\s+/);let lines=[],cur=[];
+ for(let i=0;i<tk.length;i++){const w=tk[i];
+  if(/^FM\d{6}$/.test(w)){lines.push(cur);cur=['<span class="g g-FM">'+esc(w)+'</span>'];continue}
+  if(w==='BECMG'||w==='TEMPO'||/^PROB\d{2}$/.test(w)){let lab=w,cls=/^PROB/.test(w)?'PROB':w;
+   if(/^PROB/.test(w)&&tk[i+1]==='TEMPO'){lab+=' TEMPO';i++}if(tk[i+1]&&/^\d{4}\/\d{4}$/.test(tk[i+1])){lab+=' '+tk[i+1];i++}
+   lines.push(cur);cur=['<span class="g g-'+cls+'">'+esc(lab)+'</span>'];continue}
+  cur.push(esc(w))}
+ lines.push(cur);return lines.filter(l=>l.length).map((l,k)=>(k?'  ':'')+l.join(' ')).join('\n')+'='}
+function checkTaf(txt,ic){const out=[];const t=txt.replace(/\s+/g,' ').trim();
+ const m=t.match(/^TAF ([A-Z]{4}) \d{6}Z \d{4}\/\d{4} /);if(!m)out.push('El encabezado no sigue TAF OACI DDHHMMZ DDHH/DDHH.');else if(m[1]!==ic)out.push('El indicador no es '+ic+'.');
+ if(!t.endsWith('='))out.push('Falta el = final.');const d=decodeTaf(t.replace(/=$/,''));
+ if(d.valid)for(const g of d.groups){if(g.kind==='BASE'){if(!g.el.wind)out.push('La parte inicial no trae viento.');continue}
+  if(g.from&&(g.from<d.valid[0]||(g.to&&g.to>d.valid[1])))out.push(g.label+' queda fuera de la validez.');
+  if(g.kind==='BECMG'&&g.from&&g.to&&(g.to-g.from)>4*36e5)out.push(g.label+' dura más de 4 h.');
+  const w=g.el.wind;if(w&&w.gust&&w.gust<w.spd+10)out.push(g.label+': racha menor que medio + 10 kt.')}
+ return out}
+/* ---------- Tabla de modelo ---------- */
+function meteo(ic,per){const M=S.model[ic];if(!M)return'<p class="mut">Sin datos de modelo.</p>';
+ const now=Date.now()/1000-3600,end=per?per.to.getTime()/1000:now+36*3600;const idx=[];M.t.forEach((t,k)=>{if(t>=now&&t<=end)idx.push(k)});
+ const v=(mod,key,k)=>{const a=M.m[mod][key];return a?a[k]:null};
+ const ws=x=>x==null?'':'background:hsl('+(200-Math.min(x,50)*4)+' 70% '+(x<8?'94%':'78%')+')';
+ const arrow=(d,s)=>d==null?'–':'<span class="ar" style="transform:rotate('+Math.round(d+180)+'deg)">↑</span>'+(s==null?'':Math.round(s));
+ const row=(lab,f)=>'<tr><th scope="row">'+lab+'</th>'+idx.map(k=>f(k)).join('')+'</tr>';
+ const num=(x,dec)=>x==null?'':(dec?x.toFixed(dec):Math.round(x));
+ const pct=x=>x==null?'':'background:rgb(120 130 140 / '+(x/100*0.6).toFixed(2)+')';
+ let h='<div class="mtw"><table class="mt"><thead><tr><th scope="col">UTC</th>'+idx.map(k=>{const d=new Date(M.t[k]*1000);return'<th scope="col">'+p2(d.getUTCDate())+'<br>'+p2(d.getUTCHours())+'</th>'}).join('')+'</tr></thead><tbody>';
+ for(const[mod,lab]of[['gfs','GFS'],['ec','ECMWF']]){
+  h+='<tr class="sep"><th colspan="'+(idx.length+1)+'">'+lab+'</th></tr>';
+  h+=row('Viento kt',k=>'<td style="'+ws(v(mod,'ws',k))+'">'+arrow(v(mod,'wd',k),v(mod,'ws',k))+'</td>');
+  h+=row('Racha kt',k=>'<td style="'+ws(v(mod,'wg',k))+'">'+num(v(mod,'wg',k))+'</td>');
+  h+=row('T °C',k=>'<td>'+num(v(mod,'T',k))+'</td>');
+  h+=row('Td °C',k=>'<td>'+num(v(mod,'Td',k))+'</td>');
+  h+=row('Nub. baja %',k=>'<td style="'+pct(v(mod,'cl',k))+'">'+num(v(mod,'cl',k))+'</td>');
+  h+=row('Nub. media %',k=>'<td style="'+pct(v(mod,'cm',k))+'">'+num(v(mod,'cm',k))+'</td>');
+  h+=row('Precip mm',k=>{const x=v(mod,'pr',k);return'<td style="'+(x>=0.1?'background:hsl(210 80% '+(x<1?'85%':'70%')+')':'')+'">'+(x>=0.1?x.toFixed(1):'')+'</td>'});
+  h+=row('QNH hPa',k=>'<td>'+num(v(mod,'qnh',k))+'</td>')}
+ return h+'</tbody></table></div>'}
+/* ---------- Tarjetas ---------- */
+function card(ic,now){const o=S.obs[ic]||{},st=S.stn[ic]||{};const m=o.metar,t=o.taf;
+ const mFresh=m&&m.ageMin!=null&&m.ageMin<=180,tFresh=t&&!(t.valid&&now>t.valid[1]);
+ let h='<article class="card"><div class="ch"><h2>'+esc(ic)+'</h2>'+(st.n?'<span class="nm">'+esc(st.n)+'</span>':'')+
+  (mFresh?'<span class="age'+(m.ageMin>75?' old':'')+'">METAR '+esc(hhmm(m.time))+' · '+esc(ago(m.ageMin))+'</span>':'')+
+  '<button class="x" data-rm="'+esc(ic)+'" aria-label="Quitar '+esc(ic)+'">×</button></div>';
+ if(!S.tObs&&!S.err.obs)h+='<p class="mut">Cargando…</p>';
+ else if(S.tObs){
+  h+='<div class="sec"><h3>METAR</h3><div class="raw">'+(mFresh?esc(m.raw.replace(/=$/,''))+'=':'METAR '+esc(ic)+' NIL=')+'</div>'+(!mFresh&&m&&m.time?'<p class="mut">Último METAR recibido: '+esc(ddhhmmZ(m.time))+'.</p>':'')+'</div>';
+  h+='<div class="sec"><h3>TAF</h3><div class="raw">'+(tFresh?rawTaf(t.raw):'TAF '+esc(ic)+' NIL=')+'</div></div>'}
+ /* TAF propuesto */
+ let per=null;h+='<div class="sec prop"><div class="ph"><h3>TAF propuesto</h3><span class="tag">BORRADOR NO OFICIAL</span></div>';
+ if(!st.lat&&st.lat!==0)h+='<p class="mut">Falta la posición de '+esc(ic)+' para leer el modelo.</p>';
+ else if(!S.model[ic])h+='<p class="mut">'+(S.err.mod?'Sin datos de modelo.':'Cargando modelo…')+'</p>';
+ else{const cfg={model:S.cfg.model,windFactor:{SCNT:+S.cfg.fSCNT||1}};const r=proposeTaf(ic,now,S.model[ic],mFresh?m:null,tFresh?t:null,cfg);per=r.per;
+  if(r.err)h+='<p class="mut">'+esc(r.err)+'</p>';
+  else{h+='<div class="raw" id="pt-'+esc(ic)+'">'+rawTaf(r.taf)+'</div>';const bad=checkTaf(r.taf,ic);
+   if(bad.length)h+='<p class="bad">'+esc(bad.join(' '))+'</p>';
+   h+='<div class="pb"><button class="btn" data-copy="'+esc(r.taf)+'">Copiar</button></div>'}}
+ h+='</div>';
+ const op=!!S.open[ic];h+='<details class="sec" data-det="'+esc(ic)+'"'+(op?' open':'')+'><summary>Modelo GFS y ECMWF, hora a hora</summary>'+(op?meteo(ic,per):'')+'</details>';
+ return h+'</article>'}
+function render(){const now=new Date();
+ const msg=[S.err.obs,S.err.mod].filter(Boolean);$('msg').innerHTML=msg.map(x=>'<div class="note">'+esc(x)+'</div>').join('');
+ $('upd').textContent=(S.tObs?'METAR/TAF '+hhmm(S.tObs):'')+(S.tMod?' · modelo '+hhmm(S.tMod):'');
+ const sx=window.scrollX,sy=window.scrollY;
+ $('cards').innerHTML=S.list.length?S.list.map(ic=>card(ic,now)).join(''):'<p class="mut">Agrega un aeródromo por su código OACI.</p>';
+ window.scrollTo(sx,sy)}
+/* ---------- Eventos ---------- */
+async function addIcao(ic){if(S.list.includes(ic))return;
+ if(!S.stn[ic]){try{const j=await getJson(S.cfg.awc+'/stationinfo?ids='+ic+'&format=json');const s=Array.isArray(j)?j[0]:null;
+   if(s&&s.lat!=null&&s.lon!=null){S.stn[ic]={n:s.site||'',lat:+s.lat,lon:+s.lon}}}catch(e){}
+  if(!S.stn[ic]){const v=prompt('No encontré la posición de '+ic+'. Escribe latitud y longitud en grados decimales, separadas por coma (ej. -52.1, -70.2). Déjalo vacío para agregarlo sin modelo.');
+   const m=v&&v.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);if(m)S.stn[ic]={n:'',lat:+m[1],lon:+m[2]}}
+  const extra={};for(const k in S.stn)if(!STN[k])extra[k]=S.stn[k];ls.set('mtx-stn',extra)}
+ S.list.push(ic);ls.set('mtx-list',S.list);render();loadObs();loadModel()}
+$('add').addEventListener('submit',ev=>{ev.preventDefault();const v=$('icao').value.trim().toUpperCase();if(!/^[A-Z]{4}$/.test(v)){$('icao').focus();return}$('icao').value='';addIcao(v)});
+$('ref').addEventListener('click',()=>{loadObs();loadModel()});
+document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
+ if(b.dataset.rm){S.list=S.list.filter(x=>x!==b.dataset.rm);ls.set('mtx-list',S.list);render();return}
+ if(b.dataset.copy!=null){navigator.clipboard.writeText(b.dataset.copy).then(()=>{b.textContent='Copiado'},()=>{b.textContent='No se pudo copiar'})}});
+document.addEventListener('toggle',ev=>{const d=ev.target;if(!d.dataset||!d.dataset.det)return;const ic=d.dataset.det;const was=!!S.open[ic];S.open[ic]=d.open;ls.set('mtx-open',S.open);if(was!==d.open)render()},true);
+/* Ajustes */
+function fillCfg(){$('c-model').value=S.cfg.model;$('c-awc').value=S.cfg.awc;$('c-proxy').value=S.cfg.proxy;$('c-gfs').value=S.cfg.gfs;$('c-ec').value=S.cfg.ec;$('c-fnt').value=S.cfg.fSCNT}
+$('cfg').addEventListener('submit',ev=>{ev.preventDefault();S.cfg={model:$('c-model').value,awc:$('c-awc').value.trim().replace(/\/+$/,'')||DEF_CFG.awc,proxy:$('c-proxy').value.trim(),
+ gfs:$('c-gfs').value.trim()||DEF_CFG.gfs,ec:$('c-ec').value.trim()||DEF_CFG.ec,fSCNT:Math.min(1.5,Math.max(0.1,+$('c-fnt').value||DEF_CFG.fSCNT))};ls.set('mtx-cfg',S.cfg);fillCfg();
+ $('cfg-ok').textContent='Guardado.';S.model={};loadObs();loadModel()});
+$('cfg-reset').addEventListener('click',()=>{S.cfg=Object.assign({},DEF_CFG);ls.set('mtx-cfg',S.cfg);fillCfg();$('cfg-ok').textContent='Valores por defecto.';loadObs();loadModel()});
+function tick(){const n=new Date();$('clk').textContent=p2(n.getUTCDate())+' '+hhmm(n)+' UTC'}
+fillCfg();tick();render();loadObs();loadModel();
+setInterval(tick,30000);setInterval(loadObs,5*60000);setInterval(loadModel,60*60000);setInterval(()=>{if(!document.querySelector('details[open] .mtw:hover'))render()},60000);
+</script>
+</body>
+</html>

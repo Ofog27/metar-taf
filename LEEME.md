@@ -10,8 +10,16 @@ Un solo archivo: `index.html`. No necesita servidor ni claves.
 
 También puedes subir el mismo archivo a tu propio sitio.
 
-## Si no aparecen METAR y TAF
-aviationweather.gov no permite que una página web lea sus datos directo (lo dice su documentación: no acepta solicitudes de otro origen, CORS). Por eso METAR y TAF pasan por un proxy gratis en Google Apps Script, el archivo `proxy-apps-script.gs`.
+## De dónde salen METAR y TAF
+aviationweather.gov no permite que una página web lea sus datos directo (CORS). Por eso un workflow de GitHub Actions (`.github/workflows/datos.yml`) los baja cada 15 minutos y los guarda en la rama `datos` de este repositorio. La app los lee desde ahí.
+
+- Aeródromos que se bajan: `data/stations.txt`, uno por línea. Un OACI agregado en la app que no esté en esa lista sale NIL.
+- Para forzar una descarga: pestaña Actions → METAR y TAF → Run workflow.
+- GitHub puede atrasar las corridas programadas unos minutos. Si el repositorio pasa 60 días sin cambios, GitHub pausa la programación; se reactiva en Actions.
+- La app avisa si los datos tienen más de 45 minutos.
+
+## Opción secundaria: proxy en Google Apps Script
+Sirve para consultar cualquier OACI al momento. Si pegas su dirección en Ajustes → Proxy, la app lo usa en vez de la rama `datos`.
 
 Para publicarlo (una sola vez):
 1. Entra a script.google.com con tu cuenta Google y crea un proyecto nuevo.

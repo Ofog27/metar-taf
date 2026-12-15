@@ -1,0 +1,55 @@
+# Baja METAR y TAF de aviationweather.gov cada 15 minutos y los deja en la rama "datos".
+# La app los lee desde raw.githubusercontent.com, que sí permite lectura desde el navegador.
+# Para agregar aeródromos, edita data/stations.txt (un código OACI por línea).
+name: METAR y TAF
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - data/stations.txt
+      - .github/workflows/datos.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: datos
+  cancel-in-progress: false
+
+jobs:
+  bajar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bajar METAR y TAF
+        run: |
+          set -euo pipefail
+          ids=$(grep -oE '^[A-Z0-9]{4}' data/stations.txt | sort -u | paste -sd, -)
+          test -n "$ids"
+          mkdir -p "$RUNNER_TEMP/out"
+          o="$RUNNER_TEMP/out"
+          ua='metar-taf-app (github.com/Ofog27/metar-taf)'
+          base='https://aviationweather.gov/api/data'
+          curl -fsS --retry 3 --retry-delay 5 -A "$ua" "$base/metar?ids=$ids&format=raw&hours=72" -o "$o/metar.txt"
+          curl -fsS --retry 3 --retry-delay 5 -A "$ua" "$base/taf?ids=$ids&format=raw" -o "$o/taf.txt"
+          date -u +%Y-%m-%dT%H:%M:%SZ > "$o/updated.txt"
+          echo "$ids" > "$o/stations.txt"
+          wc -l "$o/metar.txt" "$o/taf.txt"
+
+      - name: Guardar en la rama datos
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch --orphan datos
+          git rm -rfq --ignore-unmatch . || true
+          cp "$RUNNER_TEMP"/out/*.txt .
+          git add metar.txt taf.txt updated.txt stations.txt
+          git commit -qm "METAR y TAF $(cat updated.txt)"
+          git push -qf origin datos
